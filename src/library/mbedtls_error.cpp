@@ -86,7 +86,6 @@ Error ErrorFromMbedtlsError(int aMbedtlsError)
     }
     else if (aMbedtlsError == MBEDTLS_ERR_SSL_TIMEOUT)
     {
-        // An operation timed out, such as a DTLS handshake whose last retransmission got no answer.
         errorCode = ErrorCode::kTimeout;
     }
     else if (highLevelModuleId == kMbedtlsErrorHighLevelModuleIdCipher ||
