@@ -84,6 +84,10 @@ Error ErrorFromMbedtlsError(int aMbedtlsError)
         // Low-level NET error.
         errorCode = ErrorCode::kIOError;
     }
+    else if (aMbedtlsError == MBEDTLS_ERR_SSL_TIMEOUT)
+    {
+        errorCode = ErrorCode::kTimeout;
+    }
     else if (highLevelModuleId == kMbedtlsErrorHighLevelModuleIdCipher ||
              highLevelModuleId == kMbedtlsErrorHighLevelModuleIdSsl)
     {

@@ -162,6 +162,8 @@ if (OT_COMM_TEST)
         dtls_test.cpp
         joiner_session.hpp
         joiner_session_test.cpp
+        mbedtls_error.hpp
+        mbedtls_error_test.cpp
         socket.hpp
         socket_test.cpp
         token_manager.hpp
