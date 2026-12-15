@@ -29,6 +29,7 @@
 #ifndef OT_COMM_LIBRARY_COMMISSIONER_IMPL_HPP_
 #define OT_COMM_LIBRARY_COMMISSIONER_IMPL_HPP_
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -266,8 +267,11 @@ private:
     bool IsActiveOrConnected() const { return (mState == State::kActive || mState == State::kConnected); }
 
 private:
-    State    mState;
-    uint16_t mSessionId; ///< The Commissioner Session ID.
+    // Written on the event loop thread and read by GetState() and IsActive()
+    // on user threads, so that a user thread can Disconnect() a session that
+    // another user thread is waiting on.
+    std::atomic<State> mState;
+    uint16_t           mSessionId; ///< The Commissioner Session ID.
 
 private:
     /*

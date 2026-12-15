@@ -67,7 +67,11 @@ class CommissionerTestPeer;
  * implementation are synchronized between user thread and the
  * event-loop thread which means the user can safely call a
  * Commissioner API from a user thread. But it is not safe to
- * concurrently call a Commissioner API from multiple user threads.
+ * concurrently call a Commissioner API from multiple user threads,
+ * except that Disconnect(), GetState() and IsActive() can be called
+ * from any thread. A user thread can call Disconnect() to cancel a
+ * connect that another user thread is waiting on, which then fails
+ * with ErrorCode::kCancelled.
  *
  */
 class CommissionerSafe : public Commissioner

@@ -32,7 +32,11 @@
  *
  */
 
+#include <arpa/inet.h>
+#include <netinet/in.h>
 #include <stdint.h>
+#include <sys/socket.h>
+#include <sys/time.h>
 #include <tuple>
 #include <unistd.h>
 
@@ -177,6 +181,51 @@ TEST(CommissionerSafeTest, ShouldRunAllRequestsQueuedWhileEventLoopIsBusy)
         thread.detach();
         FAIL() << "the commissioner was not destroyed within " << kTimeout.count() << " seconds";
     }
+}
+
+TEST(CommissionerSafeTest, ShouldCancelPendingConnectFromAnotherThread)
+{
+    constexpr auto kTimeout = std::chrono::seconds(10);
+
+    // A border agent that never answers, so the DTLS handshake stays pending.
+    int         silentAgent = socket(AF_INET, SOCK_DGRAM, 0);
+    sockaddr_in agentAddr{};
+    socklen_t   agentAddrLen = sizeof(agentAddr);
+    timeval     recvTimeout{static_cast<time_t>(kTimeout.count()), 0};
+
+    ASSERT_GE(silentAgent, 0);
+    agentAddr.sin_family      = AF_INET;
+    agentAddr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    agentAddr.sin_port        = 0;
+    ASSERT_EQ(bind(silentAgent, reinterpret_cast<sockaddr *>(&agentAddr), sizeof(agentAddr)), 0);
+    ASSERT_EQ(getsockname(silentAgent, reinterpret_cast<sockaddr *>(&agentAddr), &agentAddrLen), 0);
+    ASSERT_EQ(setsockopt(silentAgent, SOL_SOCKET, SO_RCVTIMEO, &recvTimeout, sizeof(recvTimeout)), 0);
+
+    CommissionerHandler           dummyHandler;
+    Config                        config;
+    std::shared_ptr<Commissioner> commissioner = Commissioner::Create(dummyHandler);
+
+    config.mEnableCcm = false;
+    config.mPSKc      = ByteArray(16);
+    ASSERT_EQ(commissioner->Init(config), ErrorCode::kNone);
+
+    uint16_t           agentPort     = ntohs(agentAddr.sin_port);
+    std::future<Error> connectResult = std::async(
+        std::launch::async, [&commissioner, agentPort]() { return commissioner->Connect("127.0.0.1", agentPort); });
+
+    // Waits for the ClientHello, so that the connect is pending when another
+    // thread disconnects.
+    uint8_t buf[1500];
+    EXPECT_GT(recv(silentAgent, buf, sizeof(buf), 0), 0);
+
+    commissioner->Disconnect();
+
+    EXPECT_EQ(connectResult.wait_for(kTimeout), std::future_status::ready);
+    EXPECT_EQ(connectResult.get(), ErrorCode::kCancelled);
+    EXPECT_EQ(commissioner->GetState(), State::kDisabled);
+    EXPECT_FALSE(commissioner->IsActive());
+
+    close(silentAgent);
 }
 
 TEST(CommissionerSafeTestProxyMode, ShouldBeAbleToReceiveJoinerMessage)
