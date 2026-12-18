@@ -188,7 +188,19 @@ TEST(CommissionerSafeTest, ShouldCancelPendingConnectFromAnotherThread)
     constexpr auto kTimeout = std::chrono::seconds(10);
 
     // A border agent that never answers, so the DTLS handshake stays pending.
-    int         silentAgent = socket(AF_INET, SOCK_DGRAM, 0);
+    // Closes the socket on every exit path, including a failed ASSERT.
+    struct SocketGuard
+    {
+        ~SocketGuard()
+        {
+            if (mFd >= 0)
+            {
+                close(mFd);
+            }
+        }
+        int mFd;
+    } silentAgentGuard{socket(AF_INET, SOCK_DGRAM, 0)};
+    int         silentAgent = silentAgentGuard.mFd;
     sockaddr_in agentAddr{};
     socklen_t   agentAddrLen = sizeof(agentAddr);
     timeval     recvTimeout{static_cast<time_t>(kTimeout.count()), 0};
@@ -224,8 +236,6 @@ TEST(CommissionerSafeTest, ShouldCancelPendingConnectFromAnotherThread)
     EXPECT_EQ(connectResult.get(), ErrorCode::kCancelled);
     EXPECT_EQ(commissioner->GetState(), State::kDisabled);
     EXPECT_FALSE(commissioner->IsActive());
-
-    close(silentAgent);
 }
 
 TEST(CommissionerSafeTestProxyMode, ShouldBeAbleToReceiveJoinerMessage)
