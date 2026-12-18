@@ -58,6 +58,8 @@ public:
     {
         aImpl.HandleJoinerSessionTimer(aImpl.mJoinerSessionTimer);
     }
+
+    static void SetState(CommissionerImpl &aImpl, State aState) { aImpl.mState = aState; }
 };
 
 } // namespace commissioner

@@ -195,6 +195,42 @@ TEST(CommissionerImplTest, JoinerSessionTimerRemovesOnlyExpiredSessions)
     event_base_free(eventBase);
 }
 
+TEST(CommissionerImplTest, DisconnectDisablesStateBeforeFailingPendingRequests)
+{
+    Config config;
+    config.mEnableCcm = false;
+    config.mPSKc      = ByteArray(16);
+
+    CommissionerHandler dummyHandler;
+    struct event_base  *eventBase = event_base_new();
+
+    {
+        CommissionerImpl commImpl(dummyHandler, eventBase);
+        EXPECT_EQ(commImpl.Init(config), ErrorCode::kNone);
+
+        bool  handlerCalled  = false;
+        State stateInHandler = State::kActive;
+
+        // The event loop never runs, so the connect stays pending until the disconnect.
+        commImpl.Connect(
+            [&commImpl, &handlerCalled, &stateInHandler](Error aError) {
+                EXPECT_EQ(aError, ErrorCode::kCancelled);
+                handlerCalled  = true;
+                stateInHandler = commImpl.GetState();
+            },
+            "127.0.0.1", 5684);
+        // Stands for a session that was connected before the disconnect.
+        CommissionerTestPeer::SetState(commImpl, State::kConnected);
+
+        commImpl.Disconnect();
+
+        EXPECT_TRUE(handlerCalled);
+        EXPECT_EQ(stateInHandler, State::kDisabled);
+    }
+
+    event_base_free(eventBase);
+}
+
 TEST(CommissionerImplTest, ValidInput_DecodeNetDiagData)
 {
     ByteArray   buf;

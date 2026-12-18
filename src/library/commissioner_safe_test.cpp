@@ -188,7 +188,6 @@ TEST(CommissionerSafeTest, ShouldCancelPendingConnectFromAnotherThread)
     constexpr auto kTimeout = std::chrono::seconds(10);
 
     // A border agent that never answers, so the DTLS handshake stays pending.
-    // Closes the socket on every exit path, including a failed ASSERT.
     struct SocketGuard
     {
         ~SocketGuard()

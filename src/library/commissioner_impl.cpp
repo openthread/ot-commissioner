@@ -319,9 +319,11 @@ void CommissionerImpl::Connect(ErrorHandler aHandler, const std::string &aAddr, 
 
 void CommissionerImpl::Disconnect()
 {
+    // Updated first, because disconnecting fails pending requests, and their
+    // handlers and the callers they wake can read the state.
+    mState = State::kDisabled;
     mBrClient.Disconnect(ERROR_CANCELLED("the CoAPs client was disconnected"));
     mProxyClient.ClearMeshLocalPrefix();
-    mState = State::kDisabled;
 }
 
 uint16_t CommissionerImpl::GetSessionId() const { return mSessionId; }
