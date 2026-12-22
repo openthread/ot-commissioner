@@ -230,6 +230,10 @@ TEST(CommissionerSafeTest, ShouldCancelPendingConnectFromAnotherThread)
     EXPECT_GT(recv(silentAgent, buf, sizeof(buf), 0), 0);
 
     commissioner->Disconnect();
+    // Read while the event loop thread may still be disconnecting, so that
+    // ThreadSanitizer checks these reads against the state write.
+    EXPECT_EQ(commissioner->GetState(), State::kDisabled);
+    EXPECT_FALSE(commissioner->IsActive());
 
     EXPECT_EQ(connectResult.wait_for(kTimeout), std::future_status::ready);
     EXPECT_EQ(connectResult.get(), ErrorCode::kCancelled);
